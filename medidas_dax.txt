@@ -1,0 +1,45 @@
+-- ============================================================
+-- Medidas DAX — Dashboard PCP MetalPrime (Power BI)
+-- Tabelas esperadas: ordens_producao, tempos_producao, materiais,
+--   ordens_compra_sugeridas, oee_linhas, producao_semanal, motivos_parada
+-- ============================================================
+
+Peças Produzidas =
+SUM ( producao_semanal[realizado] )
+
+-- Aderência ao plano de produção
+Aderência ao Plano % =
+DIVIDE ( SUM ( producao_semanal[realizado] ), SUM ( producao_semanal[planejado] ) )
+
+OPs Ativas =
+CALCULATE (
+    COUNTROWS ( ordens_producao ),
+    ordens_producao[status] IN { "Em andamento", "Em risco" }
+)
+
+OPs Atrasadas =
+CALCULATE ( COUNTROWS ( ordens_producao ), ordens_producao[status] = "Atrasada" )
+
+-- Avanço físico médio das OPs (coluna calculada alternativa: qtd_produzida / qtd_total)
+Avanço Médio OPs % =
+AVERAGEX ( ordens_producao, DIVIDE ( ordens_producao[qtd_produzida], ordens_producao[qtd_total] ) )
+
+OEE Médio =
+AVERAGE ( oee_linhas[oee_pct] )
+
+-- Custo total das compras sugeridas pelo MRP
+Custo Compras Sugeridas =
+SUM ( ordens_compra_sugeridas[custo_estimado_brl] )
+
+Itens Comprar Agora =
+CALCULATE (
+    COUNTROWS ( materiais ),
+    FILTER ( materiais, materiais[estoque_atual] < materiais[estoque_minimo] )
+)
+
+-- Desvio do ciclo real em relação ao padrão (por peça)
+Desvio Ciclo % =
+DIVIDE (
+    AVERAGE ( tempos_producao[ciclo_real_min] ) - AVERAGE ( tempos_producao[ciclo_padrao_min] ),
+    AVERAGE ( tempos_producao[ciclo_padrao_min] )
+)
