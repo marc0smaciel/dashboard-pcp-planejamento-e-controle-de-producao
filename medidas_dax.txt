@@ -2,6 +2,7 @@
 -- Medidas DAX — Dashboard PCP MetalPrime (Power BI)
 -- Tabelas esperadas: ordens_producao, tempos_producao, materiais,
 --   ordens_compra_sugeridas, oee_linhas, producao_semanal, motivos_parada
+-- Data de referência dos dados: 17/12/2026.
 -- ============================================================
 
 Peças Produzidas =
@@ -20,12 +21,36 @@ CALCULATE (
 OPs Atrasadas =
 CALCULATE ( COUNTROWS ( ordens_producao ), ordens_producao[status] = "Atrasada" )
 
--- Avanço físico médio das OPs (coluna calculada alternativa: qtd_produzida / qtd_total)
+-- Avanço físico médio das OPs — MÉDIA SIMPLES dos % de avanço,
+-- com peso igual por OP e INCLUINDO a OP concluída (100%).
+-- Com os dados de 17/12/2026, resulta em 53,8%.
+-- (Coluna calculada alternativa por OP: qtd_produzida / qtd_total)
 Avanço Médio OPs % =
 AVERAGEX ( ordens_producao, DIVIDE ( ordens_producao[qtd_produzida], ordens_producao[qtd_total] ) )
 
-OEE Médio =
-AVERAGE ( oee_linhas[oee_pct] )
+-- Avanço PONDERADO por quantidade: total produzido / total das OPs.
+-- Critério diferente do acima de propósito: aqui as OPs grandes
+-- pesam mais. Com os dados de 17/12/2026, resulta em 60,6%.
+Avanço Ponderado OPs % =
+DIVIDE ( SUM ( ordens_producao[qtd_produzida] ), SUM ( ordens_producao[qtd_total] ) )
+
+-- OEE geral da fábrica: é o valor consolidado da linha
+-- 'Fábrica (geral)' da tabela oee_linhas (79%).
+-- NÃO usar AVERAGE(oee_linhas[oee_pct]): a média incluiria a
+-- própria linha de total e daria 78,25%.
+OEE Geral =
+CALCULATE (
+    MAX ( oee_linhas[oee_pct] ),
+    oee_linhas[linha] = "Fábrica (geral)"
+)
+
+-- Média do OEE somente das linhas de produção (exclui o total
+-- consolidado). Com os dados de 17/12/2026, resulta em 78,0%.
+OEE Médio Linhas =
+AVERAGEX (
+    FILTER ( oee_linhas, oee_linhas[linha] <> "Fábrica (geral)" ),
+    oee_linhas[oee_pct]
+)
 
 -- Custo total das compras sugeridas pelo MRP
 Custo Compras Sugeridas =
@@ -36,6 +61,14 @@ CALCULATE (
     COUNTROWS ( materiais ),
     FILTER ( materiais, materiais[estoque_atual] < materiais[estoque_minimo] )
 )
+
+-- ============================================================
+-- Coluna calculada na tabela materiais: dias de cobertura do
+-- estoque (em quantos dias o estoque atual acaba, no consumo
+-- médio por dia). Consumo pode ser fracionário (ex.: 1,1/dia).
+-- ============================================================
+Dias Cobertura =
+INT ( DIVIDE ( materiais[estoque_atual], materiais[consumo_por_dia] ) )
 
 -- Desvio do ciclo real em relação ao padrão (por peça)
 Desvio Ciclo % =

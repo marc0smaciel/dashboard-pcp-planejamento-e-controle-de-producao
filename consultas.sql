@@ -1,3 +1,18 @@
+-- ============================================================
+-- Base PCP MetalPrime (fábrica fictícia) — criação das tabelas
+-- e consultas dos KPIs do painel.
+-- Data de referência dos dados: 17/12/2026.
+-- Regras de coerência aplicadas (ver README):
+--  * comprar_ate (MRP) = data de fim do estoque - lead time.
+--  * alerta = 'Ruptura prevista' quando, comprando na data de
+--    referência, a entrega cai depois do fim do estoque.
+--  * Status 'Atrasada' = avanço físico mais de 10 p.p. abaixo
+--    do % do prazo já decorrido (não exige vencimento passado).
+--  * Status 'Em risco' = sinalização manual do PCP,
+--    independente do ritmo da OP.
+-- ============================================================
+
+DROP TABLE IF EXISTS ordens_producao;
 CREATE TABLE ordens_producao (
     op TEXT,
     peca TEXT,
@@ -8,7 +23,7 @@ CREATE TABLE ordens_producao (
     data_prevista TEXT,
     status TEXT
 );
-INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2481', 'Rolamento 6204-2RS', 'Usinagem CNC', 12000, 9360, '2026-12-08', '2026-12-19', 'Em andamento');
+INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2481', 'Rolamento 6204-2RS', 'Usinagem CNC', 12000, 8748, '2026-12-08', '2026-12-19', 'Em andamento');
 INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2482', 'Eixo de transmissão Ø40', 'Usinagem CNC', 3500, 3500, '2026-12-05', '2026-12-16', 'Concluída');
 INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2485', 'Engrenagem helicoidal M3', 'Tratamento Térmico', 5200, 2912, '2026-12-10', '2026-12-22', 'Em andamento');
 INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2487', 'Rolamento 6308-ZZ', 'Montagem e Acabamento', 8000, 2240, '2026-12-12', '2026-12-23', 'Atrasada');
@@ -16,6 +31,7 @@ INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_ini
 INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2493', 'Pinhão cônico 18 dentes', 'Usinagem CNC', 2100, 420, '2026-12-15', '2026-12-29', 'Em andamento');
 INSERT INTO ordens_producao (op, peca, linha, qtd_total, qtd_produzida, data_inicio, data_prevista, status) VALUES ('OP-2495', 'Conjunto montado GBX-90', 'Montagem e Acabamento', 950, 190, '2026-12-15', '2026-12-30', 'Em risco');
 
+DROP TABLE IF EXISTS tempos_producao;
 CREATE TABLE tempos_producao (
     codigo TEXT,
     peca TEXT,
@@ -33,12 +49,13 @@ INSERT INTO tempos_producao (codigo, peca, linha, ciclo_padrao_min, ciclo_real_m
 INSERT INTO tempos_producao (codigo, peca, linha, ciclo_padrao_min, ciclo_real_min, setup_min, lote_medio) VALUES ('PN-18', 'Pinhão cônico 18 dentes', 'Usinagem CNC', 8.6, 8.2, 64, 300);
 INSERT INTO tempos_producao (codigo, peca, linha, ciclo_padrao_min, ciclo_real_min, setup_min, lote_medio) VALUES ('CJ-GBX90', 'Conjunto montado GBX-90', 'Montagem e Acabamento', 14.5, 16.9, 95, 150);
 
+DROP TABLE IF EXISTS materiais;
 CREATE TABLE materiais (
     material TEXT,
     unidade TEXT,
     estoque_atual INTEGER,
     estoque_minimo INTEGER,
-    consumo_por_dia INTEGER
+    consumo_por_dia REAL
 );
 INSERT INTO materiais (material, unidade, estoque_atual, estoque_minimo, consumo_por_dia) VALUES ('Aço SAE 52100 (barra Ø50)', 'kg', 4200, 6000, 385);
 INSERT INTO materiais (material, unidade, estoque_atual, estoque_minimo, consumo_por_dia) VALUES ('Aço SAE 8620 (barra Ø80)', 'kg', 9150, 5000, 290);
@@ -51,6 +68,7 @@ INSERT INTO materiais (material, unidade, estoque_atual, estoque_minimo, consumo
 INSERT INTO materiais (material, unidade, estoque_atual, estoque_minimo, consumo_por_dia) VALUES ('Pastilha de corte CNMG 120408', 'pç', 340, 250, 18);
 INSERT INTO materiais (material, unidade, estoque_atual, estoque_minimo, consumo_por_dia) VALUES ('Gás nitrogênio (cilindro 10 m³)', 'cil', 9, 12, 0.8);
 
+DROP TABLE IF EXISTS ordens_compra_sugeridas;
 CREATE TABLE ordens_compra_sugeridas (
     material TEXT,
     qtd_sugerida INTEGER,
@@ -59,14 +77,26 @@ CREATE TABLE ordens_compra_sugeridas (
     lead_time_dias INTEGER,
     comprar_ate TEXT,
     custo_estimado_brl INTEGER,
-    prioridade TEXT
+    prioridade TEXT,
+    alerta TEXT
 );
-INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade) VALUES ('Aço SAE 52100 (barra Ø50)', 6000, 'kg', 'Gerdau Aços Especiais', 12, '2026-12-18', 68400, 'Alta');
-INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade) VALUES ('Esferas de aço G20 (milheiro)', 120, 'mil', 'Schaeffler Brasil', 18, '2026-12-19', 31200, 'Alta');
-INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade) VALUES ('Retentor NBR 40×62×7', 8000, 'pç', 'Sabó Ind. e Comércio', 9, '2026-12-20', 14800, 'Média');
-INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade) VALUES ('Embalagem caixa 6204 (kit c/ 10)', 1500, 'kits', 'Klabin Embalagens', 7, '2026-12-22', 6900, 'Média');
-INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade) VALUES ('Gás nitrogênio (cilindro 10 m³)', 15, 'cil', 'White Martins', 3, '2026-12-23', 4200, 'Baixa');
+-- comprar_ate = fim do estoque (17/12/2026 + cobertura) - lead time:
+--   Aço 52100: acaba 27/12, lead 12 -> 15/12 (vencida; comprando em 17/12
+--              a entrega cai em 29/12 -> RUPTURA PREVISTA)
+--   Esferas:   acaba 26/12, lead 18 -> 08/12 (vencida; entrega em 04/01
+--              -> RUPTURA PREVISTA)
+--   Retentor:  acaba 26/12, lead  9 -> 17/12 (comprar hoje; entrega 26/12)
+--   Embalagem: acaba 25/12, lead  7 -> 18/12 (estoque que acaba primeiro)
+--   Nitrogênio: acaba 28/12, lead 3 -> 25/12 (único com folga confortável)
+-- Prioridade: Alta = data-limite vencida ou em até 1 dia da referência;
+--             Média = 2 a 5 dias; Baixa = mais de 5 dias.
+INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade, alerta) VALUES ('Aço SAE 52100 (barra Ø50)', 6000, 'kg', 'Gerdau Aços Especiais', 12, '2026-12-15', 68400, 'Alta', 'Ruptura prevista');
+INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade, alerta) VALUES ('Esferas de aço G20 (milheiro)', 120, 'mil', 'Schaeffler Brasil', 18, '2026-12-08', 31200, 'Alta', 'Ruptura prevista');
+INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade, alerta) VALUES ('Retentor NBR 40×62×7', 8000, 'pç', 'Sabó Ind. e Comércio', 9, '2026-12-17', 14800, 'Alta', 'Sem alerta');
+INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade, alerta) VALUES ('Embalagem caixa 6204 (kit c/ 10)', 1500, 'kit', 'Klabin Embalagens', 7, '2026-12-18', 6900, 'Alta', 'Sem alerta');
+INSERT INTO ordens_compra_sugeridas (material, qtd_sugerida, unidade, fornecedor, lead_time_dias, comprar_ate, custo_estimado_brl, prioridade, alerta) VALUES ('Gás nitrogênio (cilindro 10 m³)', 15, 'cil', 'White Martins', 3, '2026-12-25', 4200, 'Baixa', 'Sem alerta');
 
+DROP TABLE IF EXISTS oee_linhas;
 CREATE TABLE oee_linhas (
     linha TEXT,
     oee_pct INTEGER
@@ -76,6 +106,7 @@ INSERT INTO oee_linhas (linha, oee_pct) VALUES ('Tratamento Térmico', 74);
 INSERT INTO oee_linhas (linha, oee_pct) VALUES ('Montagem e Acabamento', 78);
 INSERT INTO oee_linhas (linha, oee_pct) VALUES ('Fábrica (geral)', 79);
 
+DROP TABLE IF EXISTS producao_semanal;
 CREATE TABLE producao_semanal (
     semana TEXT,
     planejado INTEGER,
@@ -86,8 +117,11 @@ INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 2', 845
 INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 3', 8600, 8120);
 INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 4', 8500, 8660);
 INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 5', 8700, 8490);
-INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 6', 6120, 5980);
+-- Sem 6 é a semana corrente, parcial até a data de referência (17/12/2026);
+-- por isso planejado/realizado são menores que os das semanas completas.
+INSERT INTO producao_semanal (semana, planejado, realizado) VALUES ('Sem 6 (parcial)', 6120, 5980);
 
+DROP TABLE IF EXISTS etapas_processo;
 CREATE TABLE etapas_processo (
     etapa TEXT,
     tempo_min_por_peca REAL,
@@ -99,6 +133,7 @@ INSERT INTO etapas_processo (etapa, tempo_min_por_peca, peca) VALUES ('Trat. té
 INSERT INTO etapas_processo (etapa, tempo_min_por_peca, peca) VALUES ('Montagem', 0.35, 'Rolamento 6204-2RS');
 INSERT INTO etapas_processo (etapa, tempo_min_por_peca, peca) VALUES ('Inspeção', 0.25, 'Rolamento 6204-2RS');
 
+DROP TABLE IF EXISTS motivos_parada;
 CREATE TABLE motivos_parada (
     motivo TEXT,
     horas_no_mes INTEGER
@@ -112,7 +147,7 @@ INSERT INTO motivos_parada (motivo, horas_no_mes) VALUES ('Falta de operador', 1
 
 -- ============================================================
 -- CONSULTAS DOS KPIs DO PAINEL (MetalPrime — PCP)
--- Data de referência dos dados: dezembro/2026.
+-- Data de referência dos dados: 17/12/2026.
 -- ============================================================
 
 -- KPI 1: OPs ativas e atrasadas
@@ -129,16 +164,28 @@ SELECT ROUND(100.0 * SUM(realizado) / SUM(planejado), 1) AS aderencia_pct
 FROM producao_semanal;
 
 -- KPI 3: Avanço físico de cada ordem de produção (%)
+-- Regra do status 'Atrasada': avanço mais de 10 p.p. abaixo do
+-- % do prazo decorrido. Ex.: OP-2487 tem 28,0% de avanço com
+-- 45% do prazo decorrido (05 de 11 dias entre 12/12 e 23/12)
+-- -> 17,5 p.p. abaixo do ritmo, mesmo com o vencimento ainda
+-- no futuro. Desvios de até 10 p.p. seguem 'Em andamento'.
+-- 'Em risco' é sinalização manual do PCP, independente do ritmo.
 SELECT op, peca,
        ROUND(100.0 * qtd_produzida / qtd_total, 1) AS avanco_pct,
        status
 FROM ordens_producao
 ORDER BY avanco_pct;
 
--- KPI 4: OEE por linha (meta: 85%)
+-- KPI 4: OEE por linha (meta: 85%) e OEE geral da fábrica
+-- O OEE geral é o valor da linha 'Fábrica (geral)' (79%), NÃO a média
+-- das linhas: a média incluindo essa linha daria 78,25%.
 SELECT linha, oee_pct
 FROM oee_linhas
 ORDER BY oee_pct DESC;
+
+SELECT oee_pct AS oee_geral
+FROM oee_linhas
+WHERE linha = 'Fábrica (geral)';
 
 -- KPI 5: Materiais abaixo do estoque mínimo -> lista "Comprar agora"
 SELECT material, estoque_atual, estoque_minimo, consumo_por_dia
@@ -158,7 +205,14 @@ ORDER BY dias_cobertura;
 SELECT SUM(custo_estimado_brl) AS custo_total_compras
 FROM ordens_compra_sugeridas;
 
--- Gargalos: peças com ciclo real mais de 5% acima do padrão
+-- KPI 8: Sugestões do MRP com data-limite de compra e alerta de ruptura
+-- comprar_ate = fim do estoque - lead time (ver criação da tabela).
+SELECT material, fornecedor, lead_time_dias, comprar_ate, prioridade, alerta
+FROM ordens_compra_sugeridas
+ORDER BY comprar_ate;
+
+-- Desvio de ciclo: peças com ciclo real mais de 5% acima do padrão
+-- (mede desvio de tempo de ciclo, não gargalo de capacidade)
 SELECT codigo, peca,
        ROUND(100.0 * (ciclo_real_min - ciclo_padrao_min) / ciclo_padrao_min, 1) AS desvio_pct,
        setup_min
